@@ -319,6 +319,23 @@
             <a href="#autenticacion" class="toc-h1 toc-link" data-title="Autenticación">Autenticación</a>
           </li>
           <li>
+            <a href="#entorno-de-pruebas" class="toc-h1 toc-link" data-title="Entorno de pruebas">Entorno de pruebas</a>
+              <ul class="toc-list-h2">
+                  <li>
+                    <a href="#como-funciona" class="toc-h2 toc-link" data-title="Cómo funciona">Cómo funciona</a>
+                  </li>
+                  <li>
+                    <a href="#escenarios-para-contratos" class="toc-h2 toc-link" data-title="Escenarios para Contratos">Escenarios para Contratos</a>
+                  </li>
+                  <li>
+                    <a href="#escenarios-para-verificacion-de-identidad" class="toc-h2 toc-link" data-title="Escenarios para Verificación de identidad">Escenarios para Verificación de identidad</a>
+                  </li>
+                  <li>
+                    <a href="#limites" class="toc-h2 toc-link" data-title="Límites">Límites</a>
+                  </li>
+              </ul>
+          </li>
+          <li>
             <a href="#contratos" class="toc-h1 toc-link" data-title="Contratos">Contratos</a>
               <ul class="toc-list-h2">
                   <li>
@@ -622,6 +639,1557 @@ Producción: https://api.keynua.com
 </tbody></table>
 
 <aside class="notice">Si ya estás listo para integrar en producción, por favor contacta al equipo de <code>Keynua</code></aside>
+<h1 id='entorno-de-pruebas'>Entorno de pruebas</h1>
+<p>En el ambiente de pruebas puedes recorrer un contrato o una verificación de identidad con un resultado ya definido. No envías un flag para activarlo: usas un número de documento del catálogo. La plantilla se arma completa y cada paso que exista responde según ese número.</p>
+
+<p>La URL de pruebas es <code>https://api.stg.keynua.com</code>. En producción (<code>https://api.keynua.com</code>) el mismo número se procesa como un documento real.</p>
+
+<aside class="notice">
+Hay dos formas de probar y no se combinan. <code>templateOptions.mock: true</code> es la forma anterior: al armar la plantilla se omiten los pasos de validación. El entorno de esta sección hace lo contrario: deja esos pasos y simula su resultado. Si envías <code>mock: true</code> junto con un número de esta guía, los pasos que quieres observar no existen.
+</aside>
+<h2 id='como-funciona'>Cómo funciona</h2>
+<div></div>
+<h3 id='la-forma-anterior-templateoptions-mock'>La forma anterior: <code>templateOptions.mock</code></h3>
+<p><code>mock</code> es un booleano opcional de <code>templateOptions</code>. El valor por defecto es <code>false</code>.</p>
+
+<p>Con <code>mock: true</code>, al crear el contrato la plantilla queda sin los pasos de validación de identidad. No se crean la invitación ni los recordatorios, RENIEC, ID Perú, el OCR y su aprobación manual, las validaciones de número, vencimiento, nacimiento y contenido, la identidad nacional, DENATRAN, la transcripción del video, la prueba de vida de ese video ni las comparaciones faciales. Sí se crean los pasos de captura y de firma: número de documento, fotos, video, captura 3D, términos, documentos, firma dibujada y PDF. Esos pasos se ejecutan de verdad. No hay un resultado simulado de RENIEC o de comparación facial, porque esos pasos no están en el flujo.</p>
+
+<p>Un grupo masivo (<code>bulk</code>), una firma digital o una firma digital local responden <code>NotSupported</code>.</p>
+
+<p>En una verificación de identidad, <code>mock: true</code> omite el mismo bloque de validación y también FICO, empleo y PLD. Si esa verificación necesita consultar la identidad nacional, la creación falla porque ese paso no se armó. En identidad inteligente la excepción es estrecha: solo se omiten la invitación y los términos. Las validaciones sí se crean.</p>
+
+<div></div>
+<h3 id='la-forma-actual-un-numero-del-catalogo'>La forma actual: un número del catálogo</h3>
+<p>No agregues <code>mock</code>. Crea el flujo con los pasos que quieras probar y usa un número de esta guía.</p>
+
+<ul>
+<li>Basta con que un firmante tenga un número del catálogo. Si va prellenado al crear, el contrato o la verificación queda marcado por completo. Si el firmante lo escribe durante el flujo, el entorno de prueba aplica a ese firmante.</li>
+<li>El firmante ve este aviso: <strong>Entorno de pruebas: este flujo es simulado en base a los parámetros de prueba enviados</strong>. En ese flujo no se aplican el límite de intentos, la espera entre sesiones ni los bloqueos por IP o reputación de dispositivo. Un bloqueo ya registrado sobre el firmante sigue vigente.</li>
+<li>El rostro y las fotos se guardan tal como se capturaron. El número, los nombres y el resultado de cada validación salen del escenario. Las consultas simuladas (RENIEC, comparación facial, identidad, INE, FICO, PLD y empleo) llegan unos 5 segundos después. Esos pasos se cobran igual que una verificación real.</li>
+<li>El nombre del firmante puede ser cualquiera. Si todavía no hay nombre, se usa <code>USUARIO PRUEBA SANDBOX</code>. Los escenarios que comparan nombres usan otro nombre en el documento a propósito.</li>
+<li>Un escenario solo aparece si el flujo incluye ese paso. Un fallo de RENIEC no se ve en una plantilla sin RENIEC.</li>
+<li>En las capturas 3D de estos ejemplos envía <code>&quot;livenessVariant&quot;: &quot;spark&quot;</code>.</li>
+<li>Perú: un DNI de 8 dígitos que empieza por <code>99999</code>. México: una CURP de 18 caracteres que empieza por <code>SAND900115HDF</code>. El caso mexicano lo deciden los primeros 16 caracteres. Los dos últimos no cambian el escenario.</li>
+<li>Un número dentro de ese prefijo que no está en el catálogo se rechaza con HTTP <code>400</code> y código <code>UnknownSandboxDocumentNumber</code>: &quot;El número de documento de prueba no existe. Revisa la tabla de números de prueba.&quot;</li>
+</ul>
+
+<p>El OTP de correo o SMS, cuando el flujo lo pide, sigue siendo real. Los errores del formulario de domicilio (<code>PersonInfoInvalid</code>, <code>InvalidFicoInput</code>) dependen de lo que se escribe ahí y no del número. ID Perú no se puede completar en la app de RENIEC con un DNI <code>99999</code>. En el widget, ese paso muestra un botón para continuar con el resultado de prueba, como se indica más abajo.</p>
+
+<div></div>
+<h3 id='primer-request'>Primer request</h3><div class="highlight"><pre class="highlight shell tab-shell"><code>curl <span class="nt">--request</span> PUT <span class="se">\</span>
+  <span class="nt">--url</span> https://api.stg.keynua.com/contracts/v1 <span class="se">\</span>
+  <span class="nt">--header</span> <span class="s1">'x-api-key: YOUR-API-KEY-HERE'</span> <span class="se">\</span>
+  <span class="nt">--header</span> <span class="s1">'authorization: YOUR-API-TOKEN-HERE'</span> <span class="se">\</span>
+  <span class="nt">--header</span> <span class="s1">'content-type: application/json'</span> <span class="se">\</span>
+  <span class="nt">--data</span> <span class="s1">'{
+  "title": "Prueba de vida aprobada",
+  "language": "es",
+  "start": true,
+  "documents": [{ "name": "Contrato.pdf", "base64": "&lt;PDF_BASE64&gt;" }],
+  "users": [{
+    "name": "ANA PEREZ LOPEZ",
+    "email": "ana.perez@ejemplo.com",
+    "groups": ["Firmantes"],
+    "prefilledItems": [{ "target": "documentNumber", "value": { "text": "99999000" } }]
+  }],
+  "templateOptions": {
+    "stages": [{
+      "groups": [{
+        "name": "Firmantes",
+        "type": "signers",
+        "documentType": "pe-dni",
+        "liveness3D": true,
+        "documentProvider": "3d",
+        "livenessVariant": "spark",
+        "documentValidations": ["verify-id-number", "expiration-date"],
+        "prefilledActive": true,
+        "disableNotification": true,
+        "disableTerms": true
+      }]
+    }]
+  }
+}'</span>
+</code></pre></div><div class="highlight"><pre class="highlight javascript tab-javascript"><code><span class="kd">const</span> <span class="nx">data</span> <span class="o">=</span> <span class="nx">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">({</span>
+  <span class="na">title</span><span class="p">:</span> <span class="dl">"</span><span class="s2">Prueba de vida aprobada</span><span class="dl">"</span><span class="p">,</span>
+  <span class="na">language</span><span class="p">:</span> <span class="dl">"</span><span class="s2">es</span><span class="dl">"</span><span class="p">,</span>
+  <span class="na">start</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
+  <span class="na">documents</span><span class="p">:</span> <span class="p">[{</span> <span class="na">name</span><span class="p">:</span> <span class="dl">"</span><span class="s2">Contrato.pdf</span><span class="dl">"</span><span class="p">,</span> <span class="na">base64</span><span class="p">:</span> <span class="dl">"</span><span class="s2">&lt;PDF_BASE64&gt;</span><span class="dl">"</span> <span class="p">}],</span>
+  <span class="na">users</span><span class="p">:</span> <span class="p">[{</span>
+    <span class="na">name</span><span class="p">:</span> <span class="dl">"</span><span class="s2">ANA PEREZ LOPEZ</span><span class="dl">"</span><span class="p">,</span>
+    <span class="na">email</span><span class="p">:</span> <span class="dl">"</span><span class="s2">ana.perez@ejemplo.com</span><span class="dl">"</span><span class="p">,</span>
+    <span class="na">groups</span><span class="p">:</span> <span class="p">[</span><span class="dl">"</span><span class="s2">Firmantes</span><span class="dl">"</span><span class="p">],</span>
+    <span class="na">prefilledItems</span><span class="p">:</span> <span class="p">[{</span> <span class="na">target</span><span class="p">:</span> <span class="dl">"</span><span class="s2">documentNumber</span><span class="dl">"</span><span class="p">,</span> <span class="na">value</span><span class="p">:</span> <span class="p">{</span> <span class="na">text</span><span class="p">:</span> <span class="dl">"</span><span class="s2">99999000</span><span class="dl">"</span> <span class="p">}</span> <span class="p">}]</span>
+  <span class="p">}],</span>
+  <span class="na">templateOptions</span><span class="p">:</span> <span class="p">{</span>
+    <span class="na">stages</span><span class="p">:</span> <span class="p">[{</span>
+      <span class="na">groups</span><span class="p">:</span> <span class="p">[{</span>
+        <span class="na">name</span><span class="p">:</span> <span class="dl">"</span><span class="s2">Firmantes</span><span class="dl">"</span><span class="p">,</span>
+        <span class="na">type</span><span class="p">:</span> <span class="dl">"</span><span class="s2">signers</span><span class="dl">"</span><span class="p">,</span>
+        <span class="na">documentType</span><span class="p">:</span> <span class="dl">"</span><span class="s2">pe-dni</span><span class="dl">"</span><span class="p">,</span>
+        <span class="na">liveness3D</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
+        <span class="na">documentProvider</span><span class="p">:</span> <span class="dl">"</span><span class="s2">3d</span><span class="dl">"</span><span class="p">,</span>
+        <span class="na">livenessVariant</span><span class="p">:</span> <span class="dl">"</span><span class="s2">spark</span><span class="dl">"</span><span class="p">,</span>
+        <span class="na">documentValidations</span><span class="p">:</span> <span class="p">[</span><span class="dl">"</span><span class="s2">verify-id-number</span><span class="dl">"</span><span class="p">,</span> <span class="dl">"</span><span class="s2">expiration-date</span><span class="dl">"</span><span class="p">],</span>
+        <span class="na">prefilledActive</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
+        <span class="na">disableNotification</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
+        <span class="na">disableTerms</span><span class="p">:</span> <span class="kc">true</span>
+      <span class="p">}]</span>
+    <span class="p">}]</span>
+  <span class="p">}</span>
+<span class="p">});</span>
+</code></pre></div>
+<p>Con <code>99999000</code> la captura y la validación del número aprueban. Cambia solo el número a <code>99999101</code> y la prueba de vida responde <code>NotPassed</code>. El resto de esta guía funciona igual: eliges el request del paso que quieres ver y cambias el número de su tabla.</p>
+
+<p>Reemplaza <code>&lt;PDF_BASE64&gt;</code> por un PDF. Este A4 de una página en blanco es válido:</p>
+<div class="highlight"><pre class="highlight plaintext"><code>JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0NvdW50IDEvS2lkc1szIDAgUl0+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNTk1IDg0Ml0+PmVuZG9iagp4cmVmCjAgNAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1MiAwMDAwMCBuIAowMDAwMDAwMTAxIDAwMDAwIG4gCnRyYWlsZXI8PC9TaXplIDQvUm9vdCAxIDAgUj4+CnN0YXJ0eHJlZgoxNjQKJSVFT0Y=
+</code></pre></div>
+<p>Usar <code>templateOptions</code> exige el permiso de plantillas dinámicas. Si el token no lo tiene, la API responde <code>NotAllowedUsingDynamicTemplates</code>.</p>
+
+<p><code>disableNotification</code> y <code>disableTerms</code> solo acortan la prueba: no se envía la invitación y no aparece el paso de términos. <code>prefilledActive</code> deja el número fijo. Si quieres escribirlo en el flujo, quita <code>prefilledActive</code> y <code>prefilledItems</code>.</p>
+<h2 id='escenarios-para-contratos'>Escenarios para Contratos</h2>
+<p><code>PUT https://api.stg.keynua.com/contracts/v1</code></p>
+
+<p>En cada bloque, el JSON de la derecha es el request. La tabla de la izquierda indica qué número poner en <code>prefilledItems</code> y qué resultado esperar. El código es el que ves en el ítem de la respuesta y en el webhook.</p>
+
+<div></div>
+<h3 id='peru-captura-3d-numero-y-vencimiento'>Perú: captura 3D, número y vencimiento</h3>
+<p>Captura el rostro y el DNI, y compara el número y el vencimiento con el valor prellenado. No consulta RENIEC.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox PE captura"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ana.perez@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"prefilledItems"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"documentNumber"</span><span class="p">,</span><span class="w"> </span><span class="nl">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999000"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"liveness3D"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentProvider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3d"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentValidations"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"verify-id-number"</span><span class="p">,</span><span class="w"> </span><span class="s2">"expiration-date"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"prefilledActive"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>DNI</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>99999000</code></td>
+<td>La captura y la validación aprueban</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>99999101</code></td>
+<td>La prueba de vida no pasa</td>
+<td><code>livenessinput</code>: <code>NotPassed</code></td>
+</tr>
+<tr>
+<td><code>99999102</code></td>
+<td>El rostro no coincide con el retrato del DNI</td>
+<td><code>livenessinput</code>: <code>NotAMatch</code></td>
+</tr>
+<tr>
+<td><code>99999103</code></td>
+<td>El documento es una fotocopia</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>photocopy</code>)</td>
+</tr>
+<tr>
+<td><code>99999104</code></td>
+<td>El documento es ilegible</td>
+<td><code>livenessinput</code>: <code>InvalidIdInfo</code></td>
+</tr>
+<tr>
+<td><code>99999105</code></td>
+<td>La foto es de una pantalla</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>screen_replay</code>)</td>
+</tr>
+<tr>
+<td><code>99999106</code></td>
+<td>El documento no se ve completo</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>document_incomplete</code>)</td>
+</tr>
+<tr>
+<td><code>99999107</code></td>
+<td>El retrato del documento fue reemplazado</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>portrait_replaced</code>)</td>
+</tr>
+<tr>
+<td><code>99999108</code></td>
+<td>Los datos impresos fueron alterados</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>labels_modified</code>)</td>
+</tr>
+<tr>
+<td><code>99999111</code></td>
+<td>La captura simula un pasaporte sobre un flujo de DNI</td>
+<td><code>livenessinput</code>: <code>InvalidDocumentInfo</code></td>
+</tr>
+<tr>
+<td><code>99999112</code></td>
+<td>La captura simula una cédula de otro país</td>
+<td><code>livenessinput</code>: <code>InvalidDocumentInfo</code></td>
+</tr>
+<tr>
+<td><code>99999201</code></td>
+<td>El número leído no coincide con el prellenado</td>
+<td><code>checklabels</code>: <code>unmatchedInputText</code></td>
+</tr>
+<tr>
+<td><code>99999203</code></td>
+<td>El documento está vencido</td>
+<td><code>checklabels</code>: <code>NotValidExpirationDateInIdCard</code></td>
+</tr>
+<tr>
+<td><code>99999207</code></td>
+<td>El documento no trae fecha de vencimiento</td>
+<td><code>checklabels</code>: <code>ExpirationDateNotDetected</code></td>
+</tr>
+<tr>
+<td><code>99999901</code></td>
+<td>El primer intento no pasa la prueba de vida. El segundo aprueba, con el mismo número</td>
+<td><code>livenessinput</code>: <code>NotPassed</code>, luego éxito</td>
+</tr>
+<tr>
+<td><code>99999902</code></td>
+<td>El primer intento es una foto de pantalla. El segundo aprueba, con el mismo número</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>screen_replay</code>), luego éxito</td>
+</tr>
+</tbody></table>
+
+<p>Para ver <code>InvalidIdType</code> con <code>99999111</code>, agrega <code>&quot;idTypes&quot;: [&quot;ID Card&quot;]</code> al grupo. Para ver <code>InvalidCountry</code> con <code>99999112</code>, agrega <code>&quot;countries&quot;: [&quot;PER&quot;]</code>. Sin ese filtro, ambos responden <code>InvalidDocumentInfo</code>.</p>
+
+<p><code>99999103</code> y <code>99999105</code> a <code>99999108</code> rechazan la captura con el motivo de integridad aunque la cuenta no tenga esa evaluación activada. <code>idDocumentIntegrity</code> no cambia ese resultado.</p>
+
+<div></div>
+<h3 id='peru-captura-3d-reniec-y-comparacion-facial'>Perú: captura 3D, RENIEC y comparación facial</h3>
+<p>Consulta RENIEC, cruza el contenido del DNI y compara el rostro con la foto de RENIEC.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox PE RENIEC"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ana.perez@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"prefilledItems"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"documentNumber"</span><span class="p">,</span><span class="w"> </span><span class="nl">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999000"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"liveness3D"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentProvider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3d"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentValidations"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"verify-id-number"</span><span class="p">,</span><span class="w"> </span><span class="s2">"verify-content-reniec"</span><span class="p">,</span><span class="w"> </span><span class="s2">"expiration-date"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"facematch"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"reniec"</span><span class="p">,</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"prefilledActive"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>DNI</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>99999000</code></td>
+<td>Captura, RENIEC, contenido y comparación facial aprueban</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>99999202</code></td>
+<td>Los nombres leídos en el DNI no coinciden con RENIEC</td>
+<td><code>checklabels</code>: <code>IdNamesDoNotMatch</code></td>
+</tr>
+<tr>
+<td><code>99999301</code></td>
+<td>El DNI no existe en RENIEC</td>
+<td><code>reniec</code>: <code>ReniecFailed</code></td>
+</tr>
+<tr>
+<td><code>99999302</code></td>
+<td>El DNI está cancelado</td>
+<td><code>reniec</code>: <code>NotAllowedCancellation</code></td>
+</tr>
+<tr>
+<td><code>99999303</code></td>
+<td>El grado de instrucción no está permitido</td>
+<td><code>reniec</code>: <code>InvalidInstructionGrade</code></td>
+</tr>
+<tr>
+<td><code>99999304</code></td>
+<td>El DNI tiene una restricción</td>
+<td><code>reniec</code>: <code>NotAllowedRestriction</code></td>
+</tr>
+<tr>
+<td><code>99999401</code></td>
+<td>El rostro no coincide con la foto de RENIEC</td>
+<td><code>facematch</code>: <code>NotAMatch</code></td>
+</tr>
+<tr>
+<td><code>99999402</code></td>
+<td>No hay rostro en la foto de RENIEC</td>
+<td><code>facematch</code>: <code>SourceFaceNotFound</code></td>
+</tr>
+<tr>
+<td><code>99999403</code></td>
+<td>No hay rostro en la captura</td>
+<td><code>facematch</code>: <code>TargetFaceNotFound</code></td>
+</tr>
+<tr>
+<td><code>99999404</code></td>
+<td>Se detecta una mascarilla</td>
+<td><code>facematch</code>: <code>FacemasksDetected</code></td>
+</tr>
+<tr>
+<td><code>99999405</code></td>
+<td>La comparación queda marcada como fraude y no pide una nueva captura hasta que se descarte el fraude</td>
+<td><code>facematch</code>: <code>MarkedAsFraud</code></td>
+</tr>
+<tr>
+<td><code>99999406</code></td>
+<td>La comparación facial responde un error</td>
+<td><code>facematch</code>: <code>FaceMatchError</code></td>
+</tr>
+</tbody></table>
+
+<p><code>99999305</code> aprueba con este request, porque el contrato permite observaciones. Para rechazarla, agrega en el usuario <code>&quot;metadata&quot;: { &quot;keynuaAllowObservation&quot;: false }</code> y usa el DNI <code>99999305</code>. El ítem <code>reniec</code> responde <code>NotAllowedObservation</code>.</p>
+
+<p>Si pruebas <code>99999201</code> o <code>99999203</code> con este request, la comparación es contra RENIEC y los códigos pasan a <code>IdNumberDoesNotMatch</code> e <code>IdExpirationDateDoesNotMatch</code>.</p>
+
+<div></div>
+<h3 id='peru-fecha-de-nacimiento-contra-reniec'>Perú: fecha de nacimiento contra RENIEC</h3><div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox PE nacimiento"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ana.perez@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"prefilledItems"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"documentNumber"</span><span class="p">,</span><span class="w"> </span><span class="nl">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999204"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"liveness3D"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentProvider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3d"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentValidations"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"verify-id-number"</span><span class="p">,</span><span class="w"> </span><span class="s2">"verify-content-reniec"</span><span class="p">,</span><span class="w"> </span><span class="s2">"birth-date"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"prefilledActive"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>DNI</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>99999204</code></td>
+<td>La fecha de nacimiento del DNI no coincide con RENIEC</td>
+<td><code>checklabels</code>: <code>IdBirthDateDoesNotMatch</code></td>
+</tr>
+<tr>
+<td><code>99999205</code></td>
+<td>El DNI no trae fecha de nacimiento</td>
+<td><code>checklabels</code>: <code>BirthDateNotDetected</code></td>
+</tr>
+</tbody></table>
+
+<div></div>
+<h3 id='peru-edad-minima-sin-reniec'>Perú: edad mínima sin RENIEC</h3>
+<p>No actives <code>birth-date</code> en este request. Esa validación corre antes y cambia el código de <code>99999205</code>.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox PE edad minima"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ana.perez@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"prefilledItems"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"documentNumber"</span><span class="p">,</span><span class="w"> </span><span class="nl">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999206"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"liveness3D"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentProvider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3d"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentValidations"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"verify-id-number"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"validateMinAge"</span><span class="p">:</span><span class="w"> </span><span class="mi">18</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"prefilledActive"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>DNI</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>99999206</code></td>
+<td>La fecha simulada corresponde a un menor de edad</td>
+<td><code>checklabels</code>: <code>NotValidMinAge</code></td>
+</tr>
+<tr>
+<td><code>99999205</code></td>
+<td>El documento no trae fecha de nacimiento para calcular la edad</td>
+<td><code>checklabels</code>: <code>BirthDayNotDetected</code></td>
+</tr>
+</tbody></table>
+
+<div></div>
+<h3 id='peru-id-peru'>Perú: ID Perú</h3>
+<p>Un DNI <code>99999</code> no existe en la app de RENIEC, así que ese paso no se completa en la app. En el widget, el paso explica que el documento es simulado y muestra el botón <strong>Continuar con el resultado de prueba</strong>. Al pulsarlo se envía el resultado que corresponde a ese DNI.</p>
+
+<p>Solo ID Perú, sin captura del DNI. Cubre <code>99999000</code> y <code>99999502</code> a <code>99999514</code>. ID Perú más la captura del DNI sirve para <code>99999501</code>: la sesión aprueba con otros nombres y, al terminar la captura, el cruce responde <code>checklabels</code>: <code>IdNamesDoNotMatch</code>.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox ID Peru"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ana.perez@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"prefilledItems"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"documentNumber"</span><span class="p">,</span><span class="w"> </span><span class="nl">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999506"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentSides"</span><span class="p">:</span><span class="w"> </span><span class="s2">"none"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"signatureTypes"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"reniec-idaas"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"prefilledActive"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div><div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox ID Peru nombres"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ana.perez@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"prefilledItems"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"documentNumber"</span><span class="p">,</span><span class="w"> </span><span class="nl">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999501"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"liveness3D"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentProvider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3d"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"signatureTypes"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"reniec-idaas"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"prefilledActive"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>DNI</th>
+<th>Qué ocurre al continuar</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>99999000</code></td>
+<td>La sesión aprueba</td>
+<td><code>reniec-idaas</code>: éxito</td>
+</tr>
+<tr>
+<td><code>99999502</code></td>
+<td>El DNI de la sesión no es el escrito</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999503</code></td>
+<td>La sesión no pertenece a este contrato</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999504</code></td>
+<td>La verificación todavía no empieza</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999505</code></td>
+<td>La verificación sigue en proceso</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999506</code></td>
+<td>La verificación fue cancelada o rechazada</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999507</code></td>
+<td>Falló el canje del token</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999508</code></td>
+<td>El token no se pudo validar</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999509</code></td>
+<td>No se obtuvo la información de la persona</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999510</code></td>
+<td>RENIEC informa que el DNI verificado no coincide</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999511</code></td>
+<td>La verificación expiró</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999512</code></td>
+<td>Falló el procesamiento de la respuesta</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code></td>
+</tr>
+<tr>
+<td><code>99999513</code></td>
+<td>No se pudo consultar ID Perú</td>
+<td><code>reniec-idaas</code>: <code>InternalError</code></td>
+</tr>
+<tr>
+<td><code>99999514</code></td>
+<td>El primer intento queda cancelado. El segundo aprueba</td>
+<td><code>reniec-idaas</code>: <code>InvalidSessionData</code>, luego éxito</td>
+</tr>
+</tbody></table>
+
+<div></div>
+<h3 id='mexico-captura-3d-de-ine-curp-y-vencimiento'>México: captura 3D de INE, CURP y vencimiento</h3><div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX captura"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ana.perez@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"prefilledItems"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"documentNumber"</span><span class="p">,</span><span class="w"> </span><span class="nl">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SAND900115HDFBBB12"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-ife"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"liveness3D"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentProvider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3d"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentValidations"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"verify-id-number"</span><span class="p">,</span><span class="w"> </span><span class="s2">"expiration-date"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"prefilledActive"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBBB12</code></td>
+<td>La captura y la validación aprueban</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCD12</code></td>
+<td>La prueba de vida no pasa</td>
+<td><code>livenessinput</code>: <code>NotPassed</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCF16</code></td>
+<td>El rostro no coincide con el retrato de la INE</td>
+<td><code>livenessinput</code>: <code>NotAMatch</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCH10</code></td>
+<td>El documento es ilegible</td>
+<td><code>livenessinput</code>: <code>InvalidIdInfo</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCJ14</code></td>
+<td>La captura simula un documento de otro país</td>
+<td><code>livenessinput</code>: <code>InvalidDocumentInfo</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCL18</code></td>
+<td>El número leído no coincide con la CURP prellenada</td>
+<td><code>checklabels</code>: <code>unmatchedInputText</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCV15</code></td>
+<td>El primer intento no pasa la prueba de vida. El segundo aprueba</td>
+<td><code>livenessinput</code>: <code>NotPassed</code>, luego éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCX19</code></td>
+<td>El documento está vencido</td>
+<td><code>checklabels</code>: <code>NotValidExpirationDateInIdCard</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCZ13</code></td>
+<td>El documento es una fotocopia</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>photocopy</code>)</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGJ18</code></td>
+<td>La captura simula una licencia de conducir</td>
+<td><code>livenessinput</code>: <code>InvalidDocumentInfo</code></td>
+</tr>
+</tbody></table>
+
+<p>Para ver <code>InvalidCountry</code> con <code>SAND900115HDFBCJ14</code>, cambia <code>documentType</code> a <code>global</code> y agrega <code>&quot;countries&quot;: [&quot;MEX&quot;]</code>.</p>
+
+<div></div>
+<h3 id='mexico-captura-3d-e-identidad-nacional'>México: captura 3D e identidad nacional</h3>
+<p>Consulta la CURP y cruza los nombres. El nombre del usuario es obligatorio en un contrato, así que <code>SAND900115HDFBCN12</code> se prueba con este mismo request.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX identidad"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ana.perez@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"prefilledItems"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"documentNumber"</span><span class="p">,</span><span class="w"> </span><span class="nl">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SAND900115HDFBBB12"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-ife"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"liveness3D"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentProvider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3d"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"officialIdentitySource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-id"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentValidations"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"verify-id-number"</span><span class="p">,</span><span class="w"> </span><span class="s2">"verify-content-nat-id"</span><span class="p">,</span><span class="w"> </span><span class="s2">"expiration-date"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"prefilledActive"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBBB12</code></td>
+<td>Captura e identidad aprueban</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCN12</code></td>
+<td>Los nombres leídos no coinciden con el nombre del firmante</td>
+<td><code>nationalidentities</code>: <code>DifferentSignerName</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCX19</code></td>
+<td>El documento está vencido</td>
+<td><code>checklabels</code>: <code>NotValidExpirationDateInIdCard</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDB14</code></td>
+<td>La CURP no se puede validar</td>
+<td><code>nationalidentities</code>: <code>InvalidCurp</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDF12</code></td>
+<td>Los nombres de la identidad no coinciden con el documento</td>
+<td><code>checklabels</code>: <code>IdNamesDoNotMatch</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDH16</code></td>
+<td>La consulta de identidad falla</td>
+<td><code>nationalidentities</code>: <code>ServiceError</code></td>
+</tr>
+</tbody></table>
+
+<div></div>
+<h3 id='mexico-validacion-de-ine'>México: validación de INE</h3><div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX INE"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ana.perez@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"prefilledItems"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"documentNumber"</span><span class="p">,</span><span class="w"> </span><span class="nl">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SAND900115HDFBFJ12"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-ife"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"liveness3D"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentProvider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3d"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentValidations"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"verify-id-number"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"ineValidation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span><span class="w">
+        </span><span class="nl">"prefilledActive"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBCP13</code></td>
+<td>La INE se leyó sin código QR</td>
+<td><code>livenessinput</code>: <code>IneQrNotDetected</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCR17</code></td>
+<td>El tipo de credencial no se puede validar. El ítem termina en éxito con <code>success: false</code></td>
+<td><code>inevalidation</code>: <code>InvalidINE</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCT11</code></td>
+<td>Faltan datos de la credencial. Con <code>continueOnError: true</code> el paso se salta con <code>IneSkipped</code></td>
+<td><code>inevalidation</code>: <code>MissingData</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFJ12</code></td>
+<td>La credencial no está vigente. El ítem termina en éxito</td>
+<td><code>inevalidation</code>: éxito, <code>verified: false</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFL16</code></td>
+<td>La credencial no está en el padrón. Con <code>continueOnError: true</code> el ítem termina en éxito y <code>success</code> queda en <code>false</code></td>
+<td><code>inevalidation</code>: <code>NotFound</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFN10</code></td>
+<td>El proveedor principal no responde y el respaldo verifica la credencial</td>
+<td><code>inevalidation</code>: éxito, <code>fallbackUsed: true</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFP11</code></td>
+<td>Los dos proveedores no responden. Con <code>continueOnError: true</code> el ítem termina en éxito y <code>success</code> queda en <code>false</code></td>
+<td><code>inevalidation</code>: <code>ServiceError</code></td>
+</tr>
+</tbody></table>
+
+<div></div>
+<h3 id='mexico-fico-score'>México: FICO Score</h3>
+<p>El formulario pide un OTP real al correo de <code>users[0].email</code>. Usa la misma CURP en el prellenado y en el formulario. El score simulado de <code>SAND900115HDFBDJ10</code> es 300, por eso <code>minScore</code> va en 400.</p>
+
+<p>Si solo quieres probar FICO, puedes quitar la captura 3D y dejar <code>documentType</code>, <code>documentSides: &quot;none&quot;</code>, <code>ficoScore</code>, <code>prefilledActive</code>, <code>disableNotification</code> y <code>disableTerms</code>.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX FICO"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"tu-correo@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">],</span><span class="w">
+    </span><span class="nl">"prefilledItems"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"documentNumber"</span><span class="p">,</span><span class="w"> </span><span class="nl">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SAND900115HDFBDJ10"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-ife"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"liveness3D"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentProvider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3d"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"officialIdentitySource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-id"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentValidations"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"verify-id-number"</span><span class="p">,</span><span class="w"> </span><span class="s2">"verify-content-nat-id"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"ficoScore"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"minScore"</span><span class="p">:</span><span class="w"> </span><span class="mi">400</span><span class="w"> </span><span class="p">},</span><span class="w">
+        </span><span class="nl">"prefilledActive"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBDJ10</code></td>
+<td>El score es 300, por debajo de <code>minScore</code></td>
+<td><code>ficoscore</code>: <code>FicoScoreInvalid</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDL14</code></td>
+<td>La consulta falla. Con <code>&quot;maxSkipAttempts&quot;: 1</code> el reintento salta el paso</td>
+<td><code>ficoscore</code>: <code>FicoScoreFailed</code> o <code>MaxAttemptsReached</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDN18</code></td>
+<td>El primer envío falla. El segundo aprueba con score 720</td>
+<td><code>ficoscore</code>: <code>FicoScoreFailed</code>, luego éxito</td>
+</tr>
+</tbody></table>
+
+<div></div>
+<h3 id='mexico-documento-distinto-de-la-ine'>México: documento distinto de la INE</h3>
+<p>La persona se identifica con un DNI peruano, un pasaporte, un carné de extranjería o una tarjeta de residente, y valida la CURP. No uses <code>prefilledActive</code> junto con <code>skipDocumentNumberInput</code>. La CURP se escribe en el campo del flujo.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX global"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"language"</span><span class="p">:</span><span class="w"> </span><span class="s2">"es"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"start"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documents"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Contrato.pdf"</span><span class="p">,</span><span class="w"> </span><span class="nl">"base64"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;PDF_BASE64&gt;"</span><span class="w"> </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"users"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+    </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ANA PEREZ LOPEZ"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"email"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ana.perez@ejemplo.com"</span><span class="p">,</span><span class="w">
+    </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Firmantes"</span><span class="p">]</span><span class="w">
+  </span><span class="p">}],</span><span class="w">
+  </span><span class="nl">"templateOptions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w">
+    </span><span class="nl">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+      </span><span class="nl">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w">
+        </span><span class="nl">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Firmantes"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"signers"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"global"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"liveness3D"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentProvider"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3d"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"countries"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"MEX"</span><span class="p">,</span><span class="w"> </span><span class="s2">"PER"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"idTypes"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"ID Card"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Passport"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Foreign ID"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"officialIdentitySource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-id"</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"skipDocumentNumberInput"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"documentValidations"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"verify-content-nat-id"</span><span class="p">],</span><span class="w">
+        </span><span class="nl">"disableNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+        </span><span class="nl">"disableTerms"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+      </span><span class="p">}]</span><span class="w">
+    </span><span class="p">}]</span><span class="w">
+  </span><span class="p">}</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBGB12</code></td>
+<td>La captura simula un DNI peruano y la CURP aprueba</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGD16</code></td>
+<td>La captura simula un pasaporte y la CURP aprueba</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGF10</code></td>
+<td>La captura simula un carné de extranjería y la CURP aprueba</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGH14</code></td>
+<td>La captura simula una tarjeta de residente en México y la CURP aprueba</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGJ18</code></td>
+<td>La captura simula una licencia de conducir, que no está en <code>idTypes</code></td>
+<td><code>livenessinput</code>: <code>InvalidIdType</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGL12</code></td>
+<td>El documento pasa y la CURP pertenece a otra persona</td>
+<td><code>checklabels</code>: <code>IdNamesDoNotMatch</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGN16</code></td>
+<td>El primer intento rechaza la CURP. El segundo, reenviando documento y CURP, aprueba</td>
+<td><code>nationalidentities</code>: <code>InvalidCurp</code>, luego éxito</td>
+</tr>
+</tbody></table>
+
+<p>Si también envías <code>&quot;ineValidation&quot;: { &quot;enabled&quot;: true, &quot;continueOnError&quot;: true }</code>, la validación de INE se salta con <code>IneSkipped</code> cuando el documento capturado no es una INE.</p>
+
+<p>Listas PLD y verificación de empleo no se arman en un contrato. Esas siete CURP están en <a href="#escenarios-para-verificacion-de-identidad">Escenarios para Verificación de identidad</a>.</p>
+<h2 id='escenarios-para-verificacion-de-identidad'>Escenarios para Verificación de identidad</h2>
+<p><code>PUT https://api.stg.keynua.com/identity-verification/v1</code></p>
+
+<p>El número va en <code>documentNumber</code>, salvo cuando el flujo pide escribir la CURP durante la captura. <code>disableInitialNotification: true</code> evita el correo de inicio. No envíes <code>disableTerms</code> salvo que tu cuenta permita omitir los términos: si no, la API responde <code>400</code>.</p>
+
+<p><code>ficoScore</code>, <code>getPldCheck</code> y <code>employmentVerification</code> piden <code>userEmail</code> o <code>userPhone</code>, porque el OTP sigue siendo real.</p>
+
+<div></div>
+<h3 id='peru-rostro-3d-reniec-y-comparacion-facial'>Perú: rostro 3D, RENIEC y comparación facial</h3>
+<p>Pide la prueba de vida, consulta RENIEC y compara el rostro con la foto de RENIEC. No pide la foto del DNI.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox PE-1"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentNumber"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999000"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>DNI</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>99999000</code></td>
+<td>Rostro, RENIEC y comparación facial aprueban</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>99999101</code></td>
+<td>La prueba de vida no pasa</td>
+<td><code>livenessinput</code>: <code>NotPassed</code></td>
+</tr>
+<tr>
+<td><code>99999901</code></td>
+<td>El primer intento no pasa la prueba de vida. El segundo aprueba</td>
+<td><code>livenessinput</code>: <code>NotPassed</code>, luego éxito</td>
+</tr>
+<tr>
+<td><code>99999301</code></td>
+<td>El DNI no existe en RENIEC</td>
+<td><code>reniec</code>: <code>ReniecFailed</code></td>
+</tr>
+<tr>
+<td><code>99999302</code></td>
+<td>El DNI está cancelado</td>
+<td><code>reniec</code>: <code>NotAllowedCancellation</code></td>
+</tr>
+<tr>
+<td><code>99999401</code></td>
+<td>El rostro no coincide con la foto de RENIEC</td>
+<td><code>facematch</code>: <code>NotAMatch</code></td>
+</tr>
+<tr>
+<td><code>99999402</code></td>
+<td>No hay rostro en la foto de RENIEC</td>
+<td><code>facematch</code>: <code>SourceFaceNotFound</code></td>
+</tr>
+<tr>
+<td><code>99999403</code></td>
+<td>No hay rostro en la captura</td>
+<td><code>facematch</code>: <code>TargetFaceNotFound</code></td>
+</tr>
+<tr>
+<td><code>99999404</code></td>
+<td>Se detecta una mascarilla</td>
+<td><code>facematch</code>: <code>FacemasksDetected</code></td>
+</tr>
+<tr>
+<td><code>99999405</code></td>
+<td>La comparación queda marcada como fraude y no pide una nueva captura hasta que se descarte el fraude</td>
+<td><code>facematch</code>: <code>MarkedAsFraud</code></td>
+</tr>
+<tr>
+<td><code>99999406</code></td>
+<td>La comparación facial responde un error</td>
+<td><code>facematch</code>: <code>FaceMatchError</code></td>
+</tr>
+</tbody></table>
+
+<p><code>99999303</code> también usa este request y responde <code>reniec</code>: <code>InvalidInstructionGrade</code> cuando la cuenta tiene activa la validación de grado de instrucción. Si esa validación está apagada, el DNI aprueba.</p>
+
+<div></div>
+<h3 id='peru-captura-3d-del-dni-sin-reniec'>Perú: captura 3D del DNI sin RENIEC</h3>
+<p><code>disableReniec: true</code> omite RENIEC y pide la foto del DNI. Valida el número y el vencimiento contra <code>documentNumber</code>.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox PE-2"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentNumber"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999000"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"disableReniec"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>DNI</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>99999000</code></td>
+<td>La captura y la validación aprueban</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>99999102</code></td>
+<td>El rostro no coincide con el retrato del DNI</td>
+<td><code>livenessinput</code>: <code>NotAMatch</code></td>
+</tr>
+<tr>
+<td><code>99999103</code></td>
+<td>El documento es una fotocopia</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>photocopy</code>)</td>
+</tr>
+<tr>
+<td><code>99999104</code></td>
+<td>El documento es ilegible</td>
+<td><code>livenessinput</code>: <code>InvalidIdInfo</code></td>
+</tr>
+<tr>
+<td><code>99999105</code></td>
+<td>La foto es de una pantalla</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>screen_replay</code>)</td>
+</tr>
+<tr>
+<td><code>99999106</code></td>
+<td>El documento no se ve completo</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>document_incomplete</code>)</td>
+</tr>
+<tr>
+<td><code>99999107</code></td>
+<td>El retrato del documento fue reemplazado</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>portrait_replaced</code>)</td>
+</tr>
+<tr>
+<td><code>99999108</code></td>
+<td>Los datos impresos fueron alterados</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>labels_modified</code>)</td>
+</tr>
+<tr>
+<td><code>99999111</code></td>
+<td>La captura simula un pasaporte</td>
+<td><code>livenessinput</code>: <code>InvalidDocumentInfo</code></td>
+</tr>
+<tr>
+<td><code>99999112</code></td>
+<td>La captura simula una cédula de otro país</td>
+<td><code>livenessinput</code>: <code>InvalidDocumentInfo</code></td>
+</tr>
+<tr>
+<td><code>99999201</code></td>
+<td>El número leído no coincide con <code>documentNumber</code></td>
+<td><code>checklabels</code>: <code>unmatchedInputText</code></td>
+</tr>
+<tr>
+<td><code>99999203</code></td>
+<td>El documento está vencido</td>
+<td><code>checklabels</code>: <code>NotValidExpirationDateInIdCard</code></td>
+</tr>
+<tr>
+<td><code>99999207</code></td>
+<td>El documento no trae fecha de vencimiento</td>
+<td><code>checklabels</code>: <code>ExpirationDateNotDetected</code></td>
+</tr>
+<tr>
+<td><code>99999902</code></td>
+<td>El primer intento es una foto de pantalla. El segundo aprueba</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>screen_replay</code>), luego éxito</td>
+</tr>
+</tbody></table>
+
+<p>Agrega <code>&quot;idTypes&quot;: [&quot;ID Card&quot;]</code> con <code>99999111</code> para obtener <code>InvalidIdType</code>. Agrega <code>&quot;countries&quot;: [&quot;PER&quot;]</code> con <code>99999112</code> para obtener <code>InvalidCountry</code>. Los rechazos de integridad (<code>99999103</code>, <code>99999105</code> a <code>99999108</code>) salen de la captura simulada; <code>idDocumentIntegrity</code> no cambia ese resultado.</p>
+
+<div></div>
+<h3 id='peru-captura-3d-del-dni-con-reniec'>Perú: captura 3D del DNI con RENIEC</h3>
+<p><code>validateDocument: true</code> pide la foto del DNI y la compara con RENIEC. <code>99999202</code> es el caso de nombres distintos.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox PE-3"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentNumber"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999202"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"validateDocument"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>DNI</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>99999202</code></td>
+<td>Los nombres leídos no coinciden con RENIEC</td>
+<td><code>checklabels</code>: <code>IdNamesDoNotMatch</code></td>
+</tr>
+</tbody></table>
+
+<p>Con este mismo request, <code>99999201</code> compara el número contra RENIEC y responde <code>IdNumberDoesNotMatch</code>.</p>
+
+<div></div>
+<h3 id='peru-id-peru-2'>Perú: ID Perú</h3>
+<p>Igual que en contratos, la app de RENIEC no acepta un DNI <code>99999</code>. En el widget, la persona continúa con el botón de resultado de prueba. Los resultados son los de <a href="#peru-id-peru">Perú: ID Perú en contratos</a>.</p>
+
+<p>Solo ID Perú. Cubre <code>99999000</code> y <code>99999502</code> a <code>99999514</code>.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox ID Peru"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"idperu"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentNumber"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999506"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<p>ID Perú más la captura del DNI. <code>99999501</code> aprueba la sesión con otros nombres y el cruce responde <code>checklabels</code>: <code>IdNamesDoNotMatch</code>.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox ID Peru nombres"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"pe-dni"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentNumber"</span><span class="p">:</span><span class="w"> </span><span class="s2">"99999501"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"reniecIdaas"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<p>Estos cinco DNI existen en el catálogo y aprueban en una verificación de identidad, porque este endpoint no arma esa validación. Pruébalos en <a href="#escenarios-para-contratos">Escenarios para Contratos</a>: <code>99999204</code>, <code>99999205</code>, <code>99999206</code>, <code>99999304</code> y <code>99999305</code>.</p>
+
+<div></div>
+<h3 id='mexico-captura-3d-de-ine-sin-consulta-de-curp'>México: captura 3D de INE sin consulta de CURP</h3>
+<p>Este es el request que dispara <code>SAND900115HDFBCL18</code>. Si activas la identidad nacional, el número deja de compararse contra el texto prellenado.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX-1"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-ife"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentNumber"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SAND900115HDFBBB12"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBBB12</code></td>
+<td>La captura y la validación aprueban</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCD12</code></td>
+<td>La prueba de vida no pasa</td>
+<td><code>livenessinput</code>: <code>NotPassed</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCF16</code></td>
+<td>El rostro no coincide con el retrato de la INE</td>
+<td><code>livenessinput</code>: <code>NotAMatch</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCH10</code></td>
+<td>El documento es ilegible</td>
+<td><code>livenessinput</code>: <code>InvalidIdInfo</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCJ14</code></td>
+<td>La captura simula un documento de otro país</td>
+<td><code>livenessinput</code>: <code>InvalidDocumentInfo</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCL18</code></td>
+<td>El número leído no coincide con <code>documentNumber</code></td>
+<td><code>checklabels</code>: <code>unmatchedInputText</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCV15</code></td>
+<td>El primer intento no pasa la prueba de vida. El segundo aprueba</td>
+<td><code>livenessinput</code>: <code>NotPassed</code>, luego éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCZ13</code></td>
+<td>El documento es una fotocopia</td>
+<td><code>livenessinput</code>: <code>NotPassed</code> (<code>photocopy</code>)</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGJ18</code></td>
+<td>La captura simula una licencia de conducir</td>
+<td><code>livenessinput</code>: <code>InvalidDocumentInfo</code></td>
+</tr>
+</tbody></table>
+
+<p>Para <code>InvalidCountry</code>, cambia <code>documentType</code> a <code>global</code>, agrega <code>&quot;countries&quot;: [&quot;MEX&quot;]</code> y usa <code>SAND900115HDFBCJ14</code>. Para el vencimiento sin consulta de CURP, agrega <code>&quot;documentExpirationDate&quot;: true</code> y usa <code>SAND900115HDFBCX19</code>. El código es <code>checklabels</code>: <code>NotValidExpirationDateInIdCard</code>.</p>
+
+<div></div>
+<h3 id='mexico-identidad-nacional'>México: identidad nacional</h3>
+<p><code>officialIdentitySource: &quot;mx-id&quot;</code> consulta la CURP. Puedes enviarla en <code>documentNumber</code> o escribirla durante la captura.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX-2"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-ife"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"officialIdentitySource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-id"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBBB12</code></td>
+<td>Captura e identidad aprueban</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCX19</code></td>
+<td>El documento está vencido</td>
+<td><code>checklabels</code>: <code>NotValidExpirationDateInIdCard</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDB14</code></td>
+<td>La CURP no se puede validar</td>
+<td><code>nationalidentities</code>: <code>InvalidCurp</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDF12</code></td>
+<td>Los nombres de la identidad no coinciden con el documento</td>
+<td><code>checklabels</code>: <code>IdNamesDoNotMatch</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDH16</code></td>
+<td>La consulta de identidad falla</td>
+<td><code>nationalidentities</code>: <code>ServiceError</code></td>
+</tr>
+</tbody></table>
+
+<p><code>SAND900115HDFBCN12</code> compara los nombres del documento con el nombre de la persona. Agrega <code>&quot;userFullName&quot;: &quot;ANA PEREZ LOPEZ&quot;</code> a este request. Sin ese nombre, la comparación no corre. El código es <code>nationalidentities</code>: <code>DifferentSignerName</code>.</p>
+
+<div></div>
+<h3 id='mexico-validacion-de-ine-2'>México: validación de INE</h3><div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX-3"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-ife"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentNumber"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SAND900115HDFBFJ12"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"ineValidation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBCP13</code></td>
+<td>La INE se leyó sin código QR</td>
+<td><code>livenessinput</code>: <code>IneQrNotDetected</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCR17</code></td>
+<td>El tipo de credencial no se puede validar</td>
+<td><code>inevalidation</code>: <code>InvalidINE</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBCT11</code></td>
+<td>Faltan datos de la credencial. Con <code>continueOnError: true</code> el paso se salta con <code>IneSkipped</code></td>
+<td><code>inevalidation</code>: <code>MissingData</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFJ12</code></td>
+<td>La credencial no está vigente. El ítem termina en éxito</td>
+<td><code>inevalidation</code>: éxito, <code>verified: false</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFL16</code></td>
+<td>La credencial no está en el padrón. Con <code>continueOnError: true</code> el ítem termina en éxito y <code>success</code> queda en <code>false</code></td>
+<td><code>inevalidation</code>: <code>NotFound</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFN10</code></td>
+<td>El proveedor principal no responde y el respaldo verifica la credencial</td>
+<td><code>inevalidation</code>: éxito, <code>fallbackUsed: true</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFP11</code></td>
+<td>Los dos proveedores no responden. Con <code>continueOnError: true</code> el ítem termina en éxito y <code>success</code> queda en <code>false</code></td>
+<td><code>inevalidation</code>: <code>ServiceError</code></td>
+</tr>
+</tbody></table>
+
+<div></div>
+<h3 id='mexico-fico-score-2'>México: FICO Score</h3>
+<p>El OTP del correo es real. Usa la misma CURP en el formulario.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX-4"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-ife"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"officialIdentitySource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-id"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"userEmail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"tu-correo@ejemplo.com"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"ficoScore"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"minScore"</span><span class="p">:</span><span class="w"> </span><span class="mi">400</span><span class="w"> </span><span class="p">},</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBDJ10</code></td>
+<td>El score es 300, por debajo de <code>minScore</code></td>
+<td><code>ficoscore</code>: <code>FicoScoreInvalid</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDL14</code></td>
+<td>La consulta falla. Con <code>&quot;maxSkipAttempts&quot;: 1</code> el reintento salta el paso</td>
+<td><code>ficoscore</code>: <code>FicoScoreFailed</code> o <code>MaxAttemptsReached</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDN18</code></td>
+<td>El primer envío falla. El segundo aprueba con score 720</td>
+<td><code>ficoscore</code>: <code>FicoScoreFailed</code>, luego éxito</td>
+</tr>
+</tbody></table>
+
+<div></div>
+<h3 id='mexico-listas-pld'>México: listas PLD</h3>
+<p>El OTP del correo es real. Una coincidencia no detiene la verificación.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX-5"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-ife"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"officialIdentitySource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-id"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"userEmail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"tu-correo@ejemplo.com"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"getPldCheck"</span><span class="p">:</span><span class="w"> </span><span class="p">{},</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBFB16</code></td>
+<td>Hay una coincidencia en una lista. El paso termina en éxito y el flujo sigue</td>
+<td><code>getpldcheck</code>: éxito, con coincidencia</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFD10</code></td>
+<td>El proveedor responde un error de negocio y el paso se salta</td>
+<td><code>getpldcheck</code>: <code>FetchFailed</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFF14</code></td>
+<td>El proveedor principal no responde y el respaldo responde sin coincidencia</td>
+<td><code>getpldcheck</code>: éxito, <code>fallbackUsed: true</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBFH18</code></td>
+<td>Los dos proveedores no responden y el paso se salta</td>
+<td><code>getpldcheck</code>: <code>FetchFailed</code></td>
+</tr>
+</tbody></table>
+
+<div></div>
+<h3 id='mexico-verificacion-de-empleo'>México: verificación de empleo</h3>
+<p>El OTP del correo es real.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX-6"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-ife"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"officialIdentitySource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-id"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"userEmail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"tu-correo@ejemplo.com"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"employmentVerification"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nl">"minutesTimeout"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">},</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBDR13</code></td>
+<td>La persona no tiene un empleo activo. El paso termina en éxito</td>
+<td><code>employmentverification</code>: éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDT17</code></td>
+<td>La consulta falla</td>
+<td><code>employmentverification</code>: <code>EmploymentVerificationError</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBDV11</code></td>
+<td>La consulta expira y el paso se salta</td>
+<td><code>employmentverification</code>: <code>Timeout</code></td>
+</tr>
+</tbody></table>
+
+<div></div>
+<h3 id='mexico-documento-distinto-de-la-ine-2'>México: documento distinto de la INE</h3>
+<p>La CURP se escribe durante la captura o se envía en <code>documentNumber</code>.</p>
+<div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
+  </span><span class="nl">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Sandbox MX-7"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"liveness"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"documentType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"global"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"livenessVariant"</span><span class="p">:</span><span class="w"> </span><span class="s2">"spark"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"countries"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"MEX"</span><span class="p">,</span><span class="w"> </span><span class="s2">"PER"</span><span class="p">],</span><span class="w">
+  </span><span class="nl">"idTypes"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"ID Card"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Passport"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Foreign ID"</span><span class="p">],</span><span class="w">
+  </span><span class="nl">"officialIdentitySource"</span><span class="p">:</span><span class="w"> </span><span class="s2">"mx-id"</span><span class="p">,</span><span class="w">
+  </span><span class="nl">"disableInitialNotification"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">
+</span><span class="p">}</span><span class="w">
+</span></code></pre></div>
+<table><thead>
+<tr>
+<th>CURP</th>
+<th>Qué ocurre</th>
+<th>Código</th>
+</tr>
+</thead><tbody>
+<tr>
+<td><code>SAND900115HDFBGB12</code></td>
+<td>La captura simula un DNI peruano y la CURP aprueba</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGD16</code></td>
+<td>La captura simula un pasaporte y la CURP aprueba</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGF10</code></td>
+<td>La captura simula un carné de extranjería y la CURP aprueba</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGH14</code></td>
+<td>La captura simula una tarjeta de residente en México y la CURP aprueba</td>
+<td>éxito</td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGJ18</code></td>
+<td>La captura simula una licencia de conducir, que no está en <code>idTypes</code></td>
+<td><code>livenessinput</code>: <code>InvalidIdType</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGL12</code></td>
+<td>El documento pasa y la CURP pertenece a otra persona</td>
+<td><code>checklabels</code>: <code>IdNamesDoNotMatch</code></td>
+</tr>
+<tr>
+<td><code>SAND900115HDFBGN16</code></td>
+<td>El primer intento rechaza la CURP. El segundo aprueba</td>
+<td><code>nationalidentities</code>: <code>InvalidCurp</code>, luego éxito</td>
+</tr>
+</tbody></table>
+
+<p>Si también envías <code>&quot;ineValidation&quot;: { &quot;enabled&quot;: true, &quot;continueOnError&quot;: true }</code>, la validación de INE se salta con <code>IneSkipped</code> cuando el documento capturado no es una INE.</p>
+<h2 id='limites'>Límites</h2>
+<ul>
+<li>El OTP y los errores del formulario de domicilio se comportan como en un flujo real.</li>
+<li>Estos números no producen <code>NotValidMaxAge</code>, <code>SourceIsTooSmall</code>, <code>BackRequired</code> en un DNI peruano ni <code>InvalidVerificationDigit</code>.</li>
+<li>PLD y empleo solo se disparan en una verificación de identidad. Fecha de nacimiento, edad mínima, restricción y observación de RENIEC solo se disparan en un contrato, con el request indicado arriba.</li>
+</ul>
 <h1 id='contratos'>Contratos</h1>
 <p>El API de Contratos permite crear, ver y eliminar un contrato</p>
 <h2 id='propiedades-de-un-contrato'>Propiedades de un Contrato</h2><div class="highlight"><pre class="highlight json tab-json"><code><span class="p">{</span><span class="w">
@@ -4030,7 +5598,6 @@ Recuerda — En el <a href="https://app.stg.keynua.com/developers/" target=”_b
   "language": "es",
   "userEmailNotifications": true,
   "templateOptions": {
-        "mock": true,
         "classesId": "custom-classes-v2",
         "stages": [
            {
@@ -4134,7 +5701,6 @@ Recuerda — En el <a href="https://app.stg.keynua.com/developers/" target=”_b
   <span class="na">language</span><span class="p">:</span> <span class="dl">'</span><span class="s1">es</span><span class="dl">'</span><span class="p">,</span>
   <span class="na">userEmailNotifications</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
   <span class="na">templateOptions</span><span class="p">:</span> <span class="p">{</span>
-        <span class="dl">"</span><span class="s2">mock</span><span class="dl">"</span><span class="p">:</span> <span class="kc">true</span><span class="p">,</span>
         <span class="dl">"</span><span class="s2">classesId</span><span class="dl">"</span><span class="p">:</span> <span class="dl">"</span><span class="s2">custom-classes-v2</span><span class="dl">"</span><span class="p">,</span>
         <span class="dl">"</span><span class="s2">stages</span><span class="dl">"</span><span class="p">:</span> <span class="p">[</span>
            <span class="p">{</span>
@@ -4277,7 +5843,7 @@ Recuerda — En el <a href="https://app.stg.keynua.com/developers/" target=”_b
 <tr>
 <td>mock</td>
 <td>boolean</td>
-<td>Default &quot;false&quot; Indica si es un flujo de prueba, se remueven del flujo las validaciones de identidad</td>
+<td>Default <code>false</code>. Forma anterior de probar: al armar la plantilla se omiten los pasos de validación de identidad. No simula resultados. El detalle y la forma actual, por número de documento, están en <a href="#entorno-de-pruebas">Entorno de pruebas</a></td>
 </tr>
 <tr>
 <td>classesId</td>
