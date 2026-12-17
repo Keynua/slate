@@ -3854,10 +3854,88 @@ Recuerda — En el <a href="https://app.stg.keynua.com/developers/" target=”_b
 <td>Video realizado por el usuario, en la mayoría de los casos hace referencia a la videofirma.</td>
 </tr>
 <tr>
+<td>Información del documento de identidad</td>
+<td>idinfo</td>
+<td><code>si</code></td>
+<td>Tipo y número del documento de identidad ingresados por el usuario</td>
+</tr>
+<tr>
+<td>Prueba de vida del usuario</td>
+<td>livenessinput</td>
+<td><code>si</code></td>
+<td>Prueba de vida realizada por el usuario en el proceso de firma</td>
+</tr>
+<tr>
+<td>Código por SMS</td>
+<td>sms2fa</td>
+<td><code>si</code></td>
+<td>Código que el usuario recibe por SMS y que ingresa para verificar su número de celular</td>
+</tr>
+<tr>
+<td>Clave de firma electrónica</td>
+<td>shortcode</td>
+<td><code>si</code></td>
+<td>Código que el usuario escribe para aceptar y firmar los documentos que revisó</td>
+</tr>
+<tr>
+<td>Código QR</td>
+<td>qr</td>
+<td><code>si</code></td>
+<td>Código QR del documento, que el usuario escanea con la cámara</td>
+</tr>
+<tr>
+<td>ID Perú</td>
+<td>reniec-idaas</td>
+<td><code>si</code></td>
+<td>Verificación de identidad del usuario con la app ID Perú de RENIEC</td>
+</tr>
+<tr>
+<td>Información adicional del usuario</td>
+<td>additionaluserinfo</td>
+<td><code>si</code></td>
+<td>Datos adicionales ingresados por el usuario, por ejemplo su dirección</td>
+</tr>
+<tr>
+<td>Autorización de consulta FICO - México</td>
+<td>ficoinput</td>
+<td><code>si</code></td>
+<td>Datos del usuario y su aceptación para consultar su historial en Círculo de Crédito</td>
+</tr>
+<tr>
+<td>Solicitud de cancelación</td>
+<td>cancelcontractinput</td>
+<td><code>si</code></td>
+<td>Aprobación o rechazo del usuario a la solicitud de cancelación de un contrato</td>
+</tr>
+<tr>
+<td>Firma digital local</td>
+<td>localdsignature</td>
+<td><code>si</code></td>
+<td>El usuario descarga el documento, lo firma digitalmente en su equipo y lo sube</td>
+</tr>
+<tr>
+<td>PIN de firma digital</td>
+<td>dsignatureverifyuser</td>
+<td><code>si</code></td>
+<td>PIN que ingresa el usuario para su firma digital, después de que se verifica su identidad</td>
+</tr>
+<tr>
 <td>Email</td>
 <td>email</td>
 <td><code>no</code></td>
 <td>Hace referencia al envío del email a un usuario</td>
+</tr>
+<tr>
+<td>Notificación al usuario</td>
+<td>usernotifier</td>
+<td><code>no</code></td>
+<td>Envío al usuario del aviso de que tiene documentos por firmar</td>
+</tr>
+<tr>
+<td>Recordatorios</td>
+<td>reminders</td>
+<td><code>no</code></td>
+<td>Programación de los recordatorios al usuario</td>
 </tr>
 <tr>
 <td>Reconocimiento de Documento</td>
@@ -3962,9 +4040,15 @@ Recuerda — En el <a href="https://app.stg.keynua.com/developers/" target=”_b
 <td>Solicita completar un formulario que contiene los campos agregados a la plantilla de documento.</td>
 </tr>
 <tr>
+<td>Cuestionario</td>
+<td>questionnaire</td>
+<td><code>si</code></td>
+<td>Respuestas del usuario a un cuestionario</td>
+</tr>
+<tr>
 <td>Validación de cuestionario</td>
 <td>questionnairecheck</td>
-<td><code>sí</code></td>
+<td><code>no</code></td>
 <td>Valida las respuestas ingresadas por el usuario en el cuestionario.</td>
 </tr>
 </tbody></table>
