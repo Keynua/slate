@@ -2256,7 +2256,20 @@ Campo de Texto | text | `si` | Campo de texto ingresado por el usuario o por el 
 Imagen | image | `si` | Hace referencia a una imagen subida por un usuario, por ejemplo, foto del documento de identidad
 Firma Ológrafa | imagesign | `si` | Firma ológrafa realizada por el usuario en el proceso de firma
 Video | video | `si` | Video realizado por el usuario, en la mayoría de los casos hace referencia a la videofirma.
+Información del documento de identidad | idinfo | `si` | Tipo y número del documento de identidad ingresados por el usuario
+Prueba de vida del usuario | livenessinput | `si` | Prueba de vida realizada por el usuario en el proceso de firma
+Código por SMS | sms2fa | `si` | Código que el usuario recibe por SMS y que ingresa para verificar su número de celular
+Clave de firma electrónica | shortcode | `si` | Código que el usuario escribe para aceptar y firmar los documentos que revisó
+Código QR | qr | `si` | Código QR del documento, que el usuario escanea con la cámara
+ID Perú | reniec-idaas | `si` | Verificación de identidad del usuario con la app ID Perú de RENIEC
+Información adicional del usuario | additionaluserinfo | `si` | Datos adicionales ingresados por el usuario, por ejemplo su dirección
+Autorización de consulta FICO - México | ficoinput | `si` | Datos del usuario y su aceptación para consultar su historial en Círculo de Crédito
+Solicitud de cancelación | cancelcontractinput | `si` | Aprobación o rechazo del usuario a la solicitud de cancelación de un contrato
+Firma digital local | localdsignature | `si` | El usuario descarga el documento, lo firma digitalmente en su equipo y lo sube
+PIN de firma digital | dsignatureverifyuser | `si` | PIN que ingresa el usuario para su firma digital, después de que se verifica su identidad
 Email | email | `no` | Hace referencia al envío del email a un usuario
+Notificación al usuario | usernotifier | `no` | Envío al usuario del aviso de que tiene documentos por firmar
+Recordatorios | reminders | `no` | Programación de los recordatorios al usuario
 Reconocimiento de Documento | detectlabels | `no` | Proceso de Reconocimiento del formato de un Documento. Por ejemplo, si se le pide subir a un usuario la foto de su DNI del país y sube la foto de su pasaporte, este proceso detectará que no es el documento solicitado y arrojará un error
 Reconocimiento de textos | checklabels | `no` | Este proceso realiza la verificación de textos entre 2 elementos, por ejemplo la búsqueda del documento de identidad ingresado y los textos extraídos de la imagen del documento
 Conversión de Video | convertvideo | `no` | Proceso que indica que el video del firmante tiene un formato correcto para ser procesado
@@ -2274,7 +2287,8 @@ Normativa NOM151 - México | knom151 | `no` | Proceso que indica si se generó c
 Firma Múltiple | bulksignature | `no` | Indica si se solicitó firmar al usuario de firma múltiple o si firmó satsifactoriamente. El estado "error" no está implementado por el momento en este Item.
 Aprobación de contrato | contractapproval | `no` | Solicita aprobación por parte del administrador para finalizar el contrato.
 Formulario de plantilla de documento | documenttemplateform | `sí` | Solicita completar un formulario que contiene los campos agregados a la plantilla de documento.
-Validación de cuestionario | questionnairecheck | `sí` | Valida las respuestas ingresadas por el usuario en el cuestionario.
+Cuestionario | questionnaire | `si` | Respuestas del usuario a un cuestionario
+Validación de cuestionario | questionnairecheck | `no` | Valida las respuestas ingresadas por el usuario en el cuestionario.
 
 ## Valores por tipo de item
 
