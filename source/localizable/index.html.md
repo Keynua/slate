@@ -2260,10 +2260,10 @@ Información del documento de identidad | idinfo | `si` | Tipo y número del doc
 Prueba de vida del usuario | livenessinput | `si` | Prueba de vida realizada por el usuario en el proceso de firma
 Código por SMS | sms2fa | `si` | Código que el usuario recibe por SMS y que ingresa para verificar su número de celular
 Clave de firma electrónica | shortcode | `si` | Código que el usuario escribe para aceptar y firmar los documentos que revisó
-Código QR | qr | `si` | Escaneo, con la cámara del usuario, del código QR que se muestra en el documento
+Código QR | qr | `si` | Código QR del documento, que el usuario escanea con la cámara
 ID Perú | reniec-idaas | `si` | Verificación de identidad del usuario con la app ID Perú de RENIEC
 Información adicional del usuario | additionaluserinfo | `si` | Datos adicionales ingresados por el usuario, por ejemplo su dirección
-Autorización de consulta FICO | ficoinput | `si` | Datos del usuario y su aceptación para consultar su historial en Círculo de Crédito (México)
+Autorización de consulta FICO - México | ficoinput | `si` | Datos del usuario y su aceptación para consultar su historial en Círculo de Crédito
 Solicitud de cancelación | cancelcontractinput | `si` | Aprobación o rechazo del usuario a la solicitud de cancelación de un contrato
 Firma digital local | localdsignature | `si` | El usuario descarga el documento, lo firma digitalmente en su equipo y lo sube
 PIN de firma digital | dsignatureverifyuser | `si` | PIN que ingresa el usuario para su firma digital, después de que se verifica su identidad
